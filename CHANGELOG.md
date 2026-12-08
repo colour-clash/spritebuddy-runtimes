@@ -4,6 +4,9 @@ All runtimes share one version while they are below 1.0.
 
 ## Unreleased
 
+- New PixiJS example, `pixi/mole-mine`: a mole miner walks a mine with the cursor keys, with a walk
+  for each of eight directions, rock walls read from a painted collision map, and a point light
+  that glides to the nearest lantern.
 - npm metadata: `@spritebuddy/core` 0.3.1, `@spritebuddy/pixi` 0.5.1 and `@spritebuddy/phaser` 0.3.1
   point their Repository, Homepage and Issues links at `github.com/colour-clash` after the GitHub
   account rename. No code changes. `@spritebuddy/cocos` 0.5.0 already had the new links.

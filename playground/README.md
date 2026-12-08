@@ -25,6 +25,7 @@ one's code in an editor, and the example running beside it. Edit the code and it
 | [pixi/sprites](../runtimes/pixi/examples/sprites.js)                | `@spritebuddy/pixi`   | Sprites in PixiJS 8, a live-layer hat, clicking to play a jump                                                          |
 | [pixi/sounds](../runtimes/pixi/examples/sounds.js)                  | `@spritebuddy/pixi`   | Frame events: the jump's "jump" and "land" events each play a sound (Web Audio)                                         |
 | [pixi/lighting](../runtimes/pixi/examples/lighting.js)              | `@spritebuddy/pixi`   | A candle's point light lighting a slime you move with the cursor keys                                                   |
+| [pixi/mole-mine](../runtimes/pixi/examples/mole-mine.js)            | `@spritebuddy/pixi`   | A mole miner walking eight ways round a mine: collision from a painted map, lit by the nearest lantern                  |
 | [pixi/stress](../runtimes/pixi/examples/stress.js)                  | `@spritebuddy/pixi`   | A lighting stress test: sliders for lights and lit slimes, and a frames-per-second readout                              |
 | [phaser/sprites](../runtimes/phaser/examples/sprites.js)            | `@spritebuddy/phaser` | Sprites in Phaser 4 made with `this.add.spritebuddy`, clicking to play a jump                                           |
 | [phaser/sounds](../runtimes/phaser/examples/sounds.js)              | `@spritebuddy/phaser` | The same frame events playing sounds with Phaser's `this.sound`                                                         |
@@ -97,6 +98,11 @@ take-off, `land` on landing), for the sounds examples. The sounds themselves (`s
 and `land.wav`, with copies in `runtimes/godot/examples/sounds/`) are made in code by
 [`scripts/example-sounds.mjs`](../scripts/example-sounds.mjs), so they are free to use;
 `npm run examples:sounds` remakes them.
+
+`assets/mole-mine/` is the mole mine's: the mine background (`mine.png`), its collision map
+(`mine_map.png`, the same size: red is solid rock, each green blob a lantern), and a mole miner
+exported from SpriteBuddy Pro with a walk for each of eight directions (`mole.png`, its normal
+map `mole_n.png`, `mole.anims.json` and the TexturePacker-style `mole.json`).
 
 `playground.test.ts` keeps everything here working: it checks the assets against the schema and
 drives every example and the playground (picking, editing, resetting) in Chromium, including
