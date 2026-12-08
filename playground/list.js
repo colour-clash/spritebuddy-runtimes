@@ -49,6 +49,12 @@ export const groups = [
           "A candle's point light lights the slime through its normal map. Click the preview, then move with the cursor keys; Space jumps.",
       },
       {
+        id: 'pixi/mole-mine',
+        title: 'Mole in a mine',
+        about:
+          'A mole miner with a walk for each of eight directions, rock walls from a collision map, and lanterns that light it through its normal map. Click the preview, then walk with the cursor keys.',
+      },
+      {
         id: 'pixi/stress',
         title: 'Lighting stress test',
         about:
