@@ -89,6 +89,7 @@ describe('example assets', () => {
     expect(size('mole.png')).toEqual(mole.size);
     expect(size('mole_n.png')).toEqual(mole.size);
     expect(size('mine_map.png')).toEqual(size('mine.png'));
+    expect(size('mine_overlay.png')).toEqual(size('mine.png'));
   });
 
   it('are the same in the Godot lighting example', () => {
@@ -359,21 +360,32 @@ describe('browser examples', () => {
     const mole = (key: string) =>
       page.evaluate((key) => (window as any).moleMineExample.mole[key], key); // eslint-disable-line @typescript-eslint/no-explicit-any
     // The green blobs on the collision map are the two lanterns.
-    expect(await page.evaluate(() => (window as any).moleMineExample.lanterns)).toEqual([
-      // eslint-disable-line @typescript-eslint/no-explicit-any
+    const lanterns = await page.evaluate(
+      () => (window as any).moleMineExample.lanterns.map(({ x, y }: any) => ({ x, y })), // eslint-disable-line @typescript-eslint/no-explicit-any
+    );
+    expect(lanterns).toEqual([
       { x: 288, y: 10 },
       { x: 169, y: 260 },
     ]);
+    // The overlay is cut into its two pieces, each standing at its lowest pixel: the top lantern
+    // and the lantern on its post, whose foot is at y = 316.
+    const pieces = await page.evaluate(
+      () => (window as any).moleMineExample.pieces.map((p: any) => [p.x, p.y, p.zIndex]), // eslint-disable-line @typescript-eslint/no-explicit-any
+    );
+    expect(pieces).toEqual([
+      [276, 0, 15],
+      [103, 208, 316],
+    ]);
 
-    // Puts the mole's feet somewhere, lets the light glide over, and measures the mole: it is
-    // about 24 × 34 mine pixels above its feet, and the canvas is shown at 2×.
+    // Puts the mole's feet somewhere, lets the light glide over, and measures the mole: drawn
+    // 1.3× as big, it is about 30 × 44 mine pixels above its feet, and the canvas is shown at 2×.
     const at = async (x: number, y: number) => {
       await page.evaluate(
         ([x, y]) => Object.assign((window as any).moleMineExample.feet, { x, y }), // eslint-disable-line @typescript-eslint/no-explicit-any
         [x, y] as const,
       );
       await page.waitForTimeout(1500);
-      return brightness(page, '#stage canvas', [2 * (x - 12), 2 * (y - 34), 2 * (x + 12), 2 * y]);
+      return brightness(page, '#stage canvas', [2 * (x - 15), 2 * (y - 44), 2 * (x + 15), 2 * y]);
     };
     const total = (b: { left: number; right: number }) => b.left + b.right;
     const far = await at(400, 250);

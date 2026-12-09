@@ -2,15 +2,18 @@
 // the cursor keys. It has a walk for each of eight directions, bumps into the rock walls, and is
 // lit through its normal map by whichever lantern is nearest.
 //
-// The mine is two pictures the same size: the background you see, and a collision map you don't.
-// On the map, red (0xff0000) is solid and each green (0x00ff00) blob is a lantern. Paint your own
-// map over a background the same way and this code works unchanged.
+// The mine is three pictures the same size: the background you see, a collision map you don't,
+// and an overlay of the things the mole can walk behind (the lantern posts). On the map, red
+// (0xff0000) is solid and each green (0x00ff00) blob is a lantern. Paint your own map and overlay
+// over a background the same way and this code works unchanged.
 // Needs PixiJS 8's WebGL renderer and a file exported from SpriteBuddy Pro with normal maps.
 import * as PIXI from 'pixi.js';
 import { spriteBuddy } from '@spritebuddy/pixi';
 
-const SPEED = 42; // the mole's walking speed, in mine pixels a second
-const FEET = 14; // the mole's feet are this many pixels above its frames' pivot
+const SCALE = 1.3; // the mole is drawn a bit bigger than it was exported
+const SPEED = 84; // the mole's walking speed, in mine pixels a second
+const STRIDE = 1.5; // the walks play this much faster, so the feet keep up with the faster mole
+const FEET = 14 * SCALE; // the mole's feet are this far above its frames' pivot
 const LANTERN_REACH = 190; // how far a lantern's light carries, in mine pixels
 const status = document.getElementById('status');
 const asset = (name) => new URL(`./assets/mole-mine/${name}`, import.meta.url).href;
@@ -18,6 +21,8 @@ const asset = (name) => new URL(`./assets/mole-mine/${name}`, import.meta.url).h
 // The canvas is the mine's own size, one canvas pixel per art pixel, shown twice as big. Lit
 // sprites are shaded per canvas pixel, so the mole's light bands line up with its pixels.
 const background = await PIXI.Assets.load(asset('mine.png'));
+const backgroundImage = await loadImage(asset('mine.png'));
+const overlayImage = await loadImage(asset('mine_overlay.png'));
 background.source.scaleMode = 'nearest';
 const { width: WIDTH, height: HEIGHT } = background;
 const app = new PIXI.Application();
@@ -44,20 +49,27 @@ const green = (x, y) => {
 };
 const lanterns = findBlobs(green);
 
-// The scene: the background a little darkened, so the lanterns' glow stands out, then a soft
-// glow on each lantern, then the mole.
+// The scene is sorted by y, like a top-down game: the background at the bottom, then the mole
+// and the overlay's pieces, each drawn in front of whatever stands further up the screen.
+app.stage.sortableChildren = true;
 const mine = new PIXI.Sprite(background);
-mine.tint = 0xb4aaa4;
+mine.zIndex = -Infinity;
 app.stage.addChild(mine);
-const glowTexture = makeGlow(160);
-const glows = lanterns.map((lantern) => {
-  const glow = new PIXI.Sprite(glowTexture);
-  glow.anchor.set(0.5);
-  glow.position.set(lantern.x, lantern.y);
-  glow.blendMode = 'add';
-  app.stage.addChild(glow);
-  return glow;
-});
+
+// The overlay, cut into its separate pieces (here two lanterns, one on a post). Each piece
+// stands at its lowest pixel, so the mole walks behind the post when it is further up the screen
+// than the post's foot, and in front of it when it is further down.
+const overlay = await readPixels(asset('mine_overlay.png'));
+const opaque = (x, y) => overlay[(y * WIDTH + x) * 4 + 3] > 0;
+const pieces = findBlobs(opaque)
+  .filter((blob) => blob.pixels > 8) // stray specks of the overlay are left out
+  .map((blob) => {
+    const piece = new PIXI.Sprite(overlayPiece(blob));
+    piece.position.set(blob.left, blob.top);
+    piece.zIndex = blob.bottom;
+    app.stage.addChild(piece);
+    return piece;
+  });
 
 const sb = spriteBuddy(PIXI);
 // `load` also loads the normal map the file names (mole_n.png), which lit sprites need.
@@ -94,18 +106,34 @@ const nearest = () =>
   );
 
 // The mole stands on its feet at `feet`; its sprite's origin is the frame pivot, a bit lower.
-const mole = sheet.sprite('mixamo_com_s', { light, autoPlay: false });
+const mole = sheet.sprite('mixamo_com_s', { light, autoPlay: false, speed: STRIDE });
+mole.scale.set(SCALE);
 const feet = { x: 250, y: 200 };
 const feetY = () => mole.y - FEET;
-const place = () => mole.position.set(Math.round(feet.x), Math.round(feet.y) + FEET);
+const place = () => {
+  mole.position.set(Math.round(feet.x), Math.round(feet.y + FEET));
+  mole.zIndex = feet.y;
+};
 place();
 app.stage.addChild(mole);
+
+// A soft glow on each lantern, added on top of everything, the mole included.
+const glowTexture = makeGlow(160);
+const glows = lanterns.map((lantern) => {
+  const glow = new PIXI.Sprite(glowTexture);
+  glow.anchor.set(0.5);
+  glow.position.set(lantern.x, lantern.y);
+  glow.blendMode = 'add';
+  glow.zIndex = Infinity;
+  app.stage.addChild(glow);
+  return glow;
+});
 Object.assign(light, nearest()); // start with the light at the nearest lantern
 
 /** Whether the mole's feet, a small box round `x, y`, would touch anything red. */
 const blocked = (x, y) => {
-  for (let dy = -3; dy <= 1; dy++)
-    for (let dx = -5; dx <= 5; dx++) if (red(x + dx, y + dy)) return true;
+  for (let dy = -4; dy <= 1; dy++)
+    for (let dx = -6; dx <= 6; dx++) if (red(x + dx, y + dy)) return true;
   return false;
 };
 
@@ -167,11 +195,17 @@ function showStatus(lantern, dx, dy) {
   status.textContent = `${dx || dy ? 'Walking' : 'Facing'} ${way}, ${reach} lantern ${lanterns.indexOf(lantern) + 1} (${distance} px away)`;
 }
 
-/** An image's RGBA pixels, drawn on a 2D canvas. */
-async function readPixels(url) {
+/** An image, loaded and decoded. */
+async function loadImage(url) {
   const image = new Image();
   image.src = url;
   await image.decode();
+  return image;
+}
+
+/** An image's RGBA pixels, drawn on a 2D canvas. */
+async function readPixels(url) {
+  const image = await loadImage(url);
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
   canvas.height = image.height;
@@ -180,7 +214,28 @@ async function readPixels(url) {
   return ctx.getImageData(0, 0, image.width, image.height).data;
 }
 
-/** The middle of each separate blob of pixels where `inside(x, y)` is true. */
+/**
+ * One piece of the overlay as a texture. Its pixels are taken from the background through the
+ * overlay's shape, so the piece always matches the background, even after the background is
+ * repainted (darker, say) and the overlay isn't.
+ */
+function overlayPiece({ left, top, right, bottom }) {
+  const canvas = document.createElement('canvas');
+  canvas.width = right - left + 1;
+  canvas.height = bottom - top + 1;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(backgroundImage, -left, -top);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.drawImage(overlayImage, -left, -top);
+  const texture = PIXI.Texture.from(canvas);
+  texture.source.scaleMode = 'nearest';
+  return texture;
+}
+
+/**
+ * Each separate blob of pixels where `inside(x, y)` is true: its middle (`x`, `y`) and its
+ * edges (`left`, `top`, `right`, `bottom`), and how many `pixels` it has.
+ */
 function findBlobs(inside) {
   const seen = new Uint8Array(WIDTH * HEIGHT);
   const blobs = [];
@@ -191,6 +246,7 @@ function findBlobs(inside) {
       let sx = 0;
       let sy = 0;
       let n = 0;
+      const box = { left: x, top: y, right: x, bottom: y };
       const todo = [[x, y]];
       seen[y * WIDTH + x] = 1;
       while (todo.length) {
@@ -198,6 +254,10 @@ function findBlobs(inside) {
         sx += px;
         sy += py;
         n++;
+        box.left = Math.min(box.left, px);
+        box.right = Math.max(box.right, px);
+        box.top = Math.min(box.top, py);
+        box.bottom = Math.max(box.bottom, py);
         for (const [nx, ny] of [
           [px + 1, py],
           [px - 1, py],
@@ -210,7 +270,7 @@ function findBlobs(inside) {
           todo.push([nx, ny]);
         }
       }
-      blobs.push({ x: Math.round(sx / n), y: Math.round(sy / n) });
+      blobs.push({ x: Math.round(sx / n), y: Math.round(sy / n), pixels: n, ...box });
     }
   }
   return blobs;
@@ -231,4 +291,4 @@ function makeGlow(size) {
   return PIXI.Texture.from(canvas);
 }
 
-window.moleMineExample = { mole, feet, light, lanterns, blocked }; // for the repo's tests
+window.moleMineExample = { mole, feet, light, lanterns, pieces, blocked }; // for the repo's tests
