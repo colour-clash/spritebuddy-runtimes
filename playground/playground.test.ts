@@ -398,6 +398,29 @@ describe('browser examples', () => {
     expect(right.left).toBeGreaterThan(right.right);
     expect(await page.textContent('#status')).toMatch(/lit by lantern 2/);
 
+    // Moving to the other lantern, the light fades out, jumps and fades back in: it is only ever
+    // at a lantern, never on its way between them (passing over the mole, which flashed).
+    const samples = await page.evaluate(async () => {
+      const example = (window as any).moleMineExample; // eslint-disable-line @typescript-eslint/no-explicit-any
+      Object.assign(example.feet, { x: 250, y: 90 });
+      const seen: number[][] = [];
+      const until = performance.now() + 1500;
+      while (performance.now() < until) {
+        await new Promise(requestAnimationFrame);
+        seen.push([example.light.x, example.light.y, example.light.brightness]);
+      }
+      return seen;
+    });
+    for (const [x, y] of samples)
+      expect([
+        [288, 10],
+        [169, 260],
+      ]).toContainEqual([x, y]);
+    expect(Math.min(...samples.map((s) => s[2]!))).toBeLessThan(0.3);
+    expect(samples.at(-1)!.slice(0, 2)).toEqual([288, 10]);
+    expect(samples.at(-1)![2]).toBeGreaterThan(2);
+    expect(await page.textContent('#status')).toMatch(/lit by lantern 1/);
+
     // Walking left from the middle, the mole stops at the rocks rather than walking into them.
     await at(250, 200);
     await page.keyboard.down('ArrowLeft');

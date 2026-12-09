@@ -4,6 +4,8 @@ All runtimes share one version while they are below 1.0.
 
 ## Unreleased
 
+- `pixi/mole-mine`: the light fades between lanterns instead of sliding across, which flashed
+  on the mole's helmet as it passed over.
 - New PixiJS example, `pixi/mole-mine`: a mole miner walks a mine with the cursor keys, with a walk
   for each of eight directions, rock walls read from a painted collision map, an overlay it walks
   behind (sorted by y), and a point light that glides to the nearest lantern.
