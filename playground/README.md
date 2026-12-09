@@ -100,7 +100,8 @@ and `land.wav`, with copies in `runtimes/godot/examples/sounds/`) are made in co
 `npm run examples:sounds` remakes them.
 
 `assets/mole-mine/` is the mole mine's: the mine background (`mine.png`), its collision map
-(`mine_map.png`, the same size: red is solid rock, each green blob a lantern), and a mole miner
+(`mine_map.png`, the same size: red is solid rock, each green blob a lantern), an overlay of what
+the mole walks behind (`mine_overlay.png`, the lantern posts), and a mole miner
 exported from SpriteBuddy Pro with a walk for each of eight directions (`mole.png`, its normal
 map `mole_n.png`, `mole.anims.json` and the TexturePacker-style `mole.json`).
 

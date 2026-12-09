@@ -52,7 +52,7 @@ export const groups = [
         id: 'pixi/mole-mine',
         title: 'Mole in a mine',
         about:
-          'A mole miner with a walk for each of eight directions, rock walls from a collision map, and lanterns that light it through its normal map. Click the preview, then walk with the cursor keys.',
+          'A mole miner with a walk for each of eight directions, rock walls from a collision map, lantern posts to walk behind, and lanterns that light it through its normal map. Click the preview, then walk with the cursor keys.',
       },
       {
         id: 'pixi/stress',
