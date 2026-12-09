@@ -89,7 +89,9 @@ const WALKS = {
 };
 
 // One point light lights the mole. In @spritebuddy/pixi a sprite is lit by one light, so rather
-// than one light per lantern, this light glides to whichever lantern is nearest.
+// than one light per lantern, this light sits on whichever lantern is nearest. When another
+// lantern becomes the nearest, the light fades out, jumps there and fades back in: sliding it
+// across instead would carry it right over the mole's head on the way, which flashes.
 // The cel bands are the ones SpriteBuddy Pro's preview used for this art.
 const light = sb.light({
   radius: LANTERN_REACH,
@@ -100,10 +102,10 @@ const light = sb.light({
   size: 0.4,
   bands: sheet.editorLight('mixamo_com_s')?.bands ?? 0,
 });
-const nearest = () =>
-  lanterns.reduce((a, b) =>
-    Math.hypot(b.x - mole.x, b.y - feetY()) < Math.hypot(a.x - mole.x, a.y - feetY()) ? b : a,
-  );
+const distance = (lantern) => Math.hypot(lantern.x - mole.x, lantern.y - feetY());
+const nearest = () => lanterns.reduce((a, b) => (distance(b) < distance(a) ? b : a));
+const SWITCH = 12; // another lantern must be this much nearer, so the light doesn't flip-flop
+const FADE = 0.25; // seconds for the light to fade out, or back in, when it changes lantern
 
 // The mole stands on its feet at `feet`; its sprite's origin is the frame pivot, a bit lower.
 const mole = sheet.sprite('mixamo_com_s', { light, autoPlay: false, speed: STRIDE });
@@ -128,7 +130,9 @@ const glows = lanterns.map((lantern) => {
   app.stage.addChild(glow);
   return glow;
 });
-Object.assign(light, nearest()); // start with the light at the nearest lantern
+let lit = nearest(); // the lantern the light is on
+let fade = 1; // how far the light is faded in: 0 is off, 1 is full
+light.set({ x: lit.x, y: lit.y });
 
 /** Whether the mole's feet, a small box round `x, y`, would touch anything red. */
 const blocked = (x, y) => {
@@ -171,18 +175,21 @@ app.ticker.add((ticker) => {
   }
   place();
 
-  // The light glides to the nearest lantern, so the mole's lit side turns as it walks between them.
+  // Move the light to a nearer lantern: fade out, jump, fade back in.
   const target = nearest();
-  const glide = Math.min(1, dt * 4);
-  light.x += (target.x - light.x) * glide;
-  light.y += (target.y - light.y) * glide;
+  const moving = target !== lit && distance(target) < distance(lit) - SWITCH;
+  fade = Math.min(1, Math.max(0, fade + (moving ? -dt : dt) / FADE));
+  if (moving && fade === 0) {
+    lit = target;
+    light.set({ x: lit.x, y: lit.y });
+  }
 
   // Flicker: change the light whenever you like; it takes effect on the next render.
   const flicker = 0.08 * Math.sin(time * 11) + 0.05 * Math.sin(time * 27 + 1.3);
-  light.brightness = 2.4 + 2 * flicker;
+  light.brightness = (2.4 + 2 * flicker) * fade;
   glows.forEach((glow, i) => (glow.alpha = 0.55 + 1.5 * flicker * (i % 2 ? -1 : 1)));
 
-  showStatus(target, dx, dy);
+  showStatus(lit, dx, dy);
 });
 
 const NAMES = { s: 'south', n: 'north', e: 'east', w: 'west' };
@@ -190,9 +197,9 @@ const NAMES = { s: 'south', n: 'north', e: 'east', w: 'west' };
 function showStatus(lantern, dx, dy) {
   const facing = mole.animation.replace('mixamo_com_', '');
   const way = [...facing].map((c) => NAMES[c]).join('-');
-  const distance = Math.round(Math.hypot(lantern.x - feet.x, lantern.y - feet.y));
-  const reach = distance < LANTERN_REACH ? 'lit by' : 'out of reach of';
-  status.textContent = `${dx || dy ? 'Walking' : 'Facing'} ${way}, ${reach} lantern ${lanterns.indexOf(lantern) + 1} (${distance} px away)`;
+  const away = Math.round(Math.hypot(lantern.x - feet.x, lantern.y - feet.y));
+  const reach = away < LANTERN_REACH ? 'lit by' : 'out of reach of';
+  status.textContent = `${dx || dy ? 'Walking' : 'Facing'} ${way}, ${reach} lantern ${lanterns.indexOf(lantern) + 1} (${away} px away)`;
 }
 
 /** An image, loaded and decoded. */
@@ -291,4 +298,4 @@ function makeGlow(size) {
   return PIXI.Texture.from(canvas);
 }
 
-window.moleMineExample = { mole, feet, light, lanterns, pieces, blocked }; // for the repo's tests
+window.moleMineExample = { mole, feet, light, lanterns, pieces, blocked, lit: () => lit }; // for the repo's tests
