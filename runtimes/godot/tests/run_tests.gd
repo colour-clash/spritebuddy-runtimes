@@ -25,6 +25,7 @@ func _initialize() -> void:
 	_check_example()
 	await _check_candle_example()
 	await _check_sounds_example()
+	await _check_pirate_example()
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -240,5 +241,50 @@ func _check_sounds_example() -> void:
 	for player in demo.get_node("Sounds").get_children():
 		player.stop()
 	await create_timer(0.2).timeout
+	demo.queue_free()
+	await process_frame
+
+
+## The pirate cabin: lit by point lights in the dark, the Bomb Guy runs and lands, lightning
+## flashes and a bomb's lights come and go.
+func _check_pirate_example() -> void:
+	var scene: PackedScene = load("res://examples/pirate_demo.tscn")
+	_expect(scene != null, "the pirate scene loads")
+	if scene == null:
+		return
+	var demo := scene.instantiate()
+	root.add_child(demo)
+	await process_frame
+	var lights := func() -> int:
+		return demo.world.get_children().filter(func(n: Node) -> bool: return n is PointLight2D).size()
+	_expect(lights.call() == 5, "two portholes and three candles light the cabin, got %d" % lights.call())
+	_expect(demo.player.sheet_texture() is CanvasTexture, "the Bomb Guy is drawn with his normal map")
+	_expect(demo.get_children().any(func(n: Node) -> bool: return n is CanvasModulate), "the cabin is dark")
+	# He comes out of the door, then stands on the floor.
+	for i in 40:
+		await create_timer(0.1).timeout
+		if not demo.me.busy:
+			break
+	_expect(not demo.me.busy, "the Bomb Guy comes out of the door")
+	_expect(demo.me.ground and is_equal_approx(demo.me.y, 448.0), "he stands on the floor, got %s" % [demo.me])
+	var start: float = demo.me.x
+	Input.action_press("ui_right")
+	await create_timer(0.3).timeout
+	Input.action_release("ui_right")
+	_expect(demo.me.x > start, "right runs him right, got x %.1f" % demo.me.x)
+	var moon: PointLight2D = demo.portholes[0].light
+	var calm := moon.energy
+	demo.lightning()
+	await process_frame # emitted before the scene's _process, so wait for the next one
+	await process_frame
+	_expect(moon.energy > calm * 2.0, "lightning makes the portholes flash, %.2f then %.2f" % [calm, moon.energy])
+	demo.drop_bomb()
+	_expect(lights.call() == 6, "a lit bomb's fuse is a light")
+	for i in 60:
+		await create_timer(0.1).timeout
+		if demo.bomb.is_empty():
+			break
+	await process_frame
+	_expect(demo.bomb.is_empty() and lights.call() == 5, "the bomb goes off and its lights go, got %d" % lights.call())
 	demo.queue_free()
 	await process_frame

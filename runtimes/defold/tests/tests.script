@@ -200,7 +200,7 @@ end
 
 -- --- The example collections, loaded one after another through proxies ----------------------
 
-local EXAMPLES = { "slimes", "candle", "events" }
+local EXAMPLES = { "slimes", "candle", "events", "pirate" }
 
 -- Waits `n` frames' worth of game time (at 60 a second), however fast the engine runs.
 local function frames(n)
@@ -253,7 +253,37 @@ local function check_events()
 	expect(shared.events.lands == 1, "a jump lands once, got " .. shared.events.lands)
 end
 
-local CHECKS = { slimes = check_slimes, candle = check_candle, events = check_events }
+-- The pirate cabin: lit by its own lights in the dark, the Bomb Guy runs, lightning flashes and
+-- a bomb's lights come and go.
+local function check_pirate()
+	local game = shared.pirate
+	expect(game ~= nil, "the pirate cabin runs")
+	if not game then
+		return
+	end
+	expect(#game.lights == 5, "two portholes and three candles light the cabin, got " .. #game.lights)
+	expect(game.player.player.lit, "the Bomb Guy is lit through his normal map")
+	frames(60)
+	expect(not game.me.busy, "the Bomb Guy comes out of the door")
+	expect(game.me.ground and game.me.y == 448, "he stands on the floor, got y " .. game.me.y)
+	local x = game.me.x
+	msg.post("pirate:/controller#pirate", "hold", { key = "right", down = true })
+	frames(20)
+	msg.post("pirate:/controller#pirate", "hold", { key = "right", down = false })
+	expect(game.me.x > x, "right runs him right")
+	expect(game.player.light.brightness > 0, "his own light stands for the cabin's lights")
+	local calm = game.portholes[1].light.brightness
+	msg.post("pirate:/controller#pirate", "lightning")
+	frames(2)
+	expect(game.portholes[1].light.brightness > calm * 2, "lightning makes the portholes flash")
+	msg.post("pirate:/controller#pirate", "bomb")
+	frames(2)
+	expect(#game.lights == 6, "a lit bomb's fuse is a light, got " .. #game.lights)
+	frames(240)
+	expect(game.bomb == nil and #game.lights == 5, "the bomb goes off and its lights go, got " .. #game.lights)
+end
+
+local CHECKS = { slimes = check_slimes, candle = check_candle, events = check_events, pirate = check_pirate }
 
 local function run(self)
 	local dir = sys.get_config_string("spritebuddy.fixtures", "../../schema/fixtures")

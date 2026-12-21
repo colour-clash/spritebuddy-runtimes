@@ -1,0 +1,559 @@
+-- A dark pirate ship's cabin, lit only by its candles and the moonlight through its portholes.
+-- Every character and prop is lit in real time through the normal map SpriteBuddy Pro exported,
+-- from whichever side the light is on: walk the Bomb Guy past a candle and watch it light one
+-- side of him, then the other. Now and then lightning flashes through the portholes, and a bomb
+-- (B) lights the whole cabin for a moment. Arrow keys run, Space or Up jumps, B drops a bomb.
+--
+-- A lit sprite takes one light, so each sprite gets a light of its own, set every frame to stand
+-- for all the lights at once (see `shine`). The walls are a tile map whose material
+-- (cabin_walls.material) adds up to eight lights itself.
+-- Art: Pirate Bomb by Pixel Frog (CC0), https://pixelfrog-assets.itch.io/pirate-bomb
+local spritebuddy = require "spritebuddy.spritebuddy"
+local shared = require "examples.shared"
+
+local PACK = "/examples/art/pirate.anims.json"
+local TILE = 64
+-- The cabin, one character per 64 px tile: # is wall, - a plank platform you can jump up
+-- through, . is open cabin. The walls and the back wall pick their tiles from their neighbours.
+local MAP = {
+	"##############",
+	"#............#",
+	"#............#",
+	"#............#",
+	"#............#",
+	"#....---.....#",
+	"#.........####",
+	"##############",
+}
+local WIDTH, HEIGHT = #MAP[1] * TILE, #MAP * TILE
+-- The game works in the map's coordinates, x right and y down from its top left, like the
+-- browser examples; `world` turns them into Defold's (y up), with the cabin in the window's middle.
+local OX, OY = (960 - WIDTH) / 2, (540 - HEIGHT) / 2
+local function world(x, y, z)
+	return vmath.vector3(x + OX, HEIGHT - y + OY, z or 0)
+end
+
+-- The room is very dark: this little light reaches everything. All the rest comes from the
+-- candles, the portholes and the bombs.
+local AMBIENT = 0.06
+local NIGHT = vmath.vector4(0.06, 0.06, 0.1, 0)
+local MOON = vmath.vector3(0.49, 0.61, 1.0)
+local FLASH = vmath.vector3(0.87, 0.9, 1.0)
+local CANDLE = vmath.vector3(1.0, 0.65, 0.3)
+
+local RUN = 190 -- the Bomb Guy's running speed, in pixels a second
+local JUMP = 620 -- his take-off speed
+local GRAVITY = 1500
+local FUSE = 2 -- seconds before a bomb goes off
+local Z = { beams = 0.1, props = 0.2, actors = 0.3, glows = 0.4 } -- draw order over the walls
+
+-- --- Map ------------------------------------------------------------------------------------
+
+local function cell(x, y)
+	local row = MAP[math.floor(y / TILE) + 1]
+	local c = math.floor(x / TILE) + 1
+	if not row or c < 1 or c > #row then
+		return "#"
+	end
+	return row:sub(c, c)
+end
+local function solid(x, y)
+	return cell(x, y) == "#"
+end
+local function platform(x, y)
+	return cell(x, y) == "-"
+end
+local function wall(c, r) -- 1-based column and row
+	local row = MAP[r]
+	return not row or c < 1 or c > #row or row:sub(c, c) == "#"
+end
+
+-- Lays the cabin's tiles into the tile map: back wall everywhere open, walls and platforms.
+-- Tiles are numbered from 1, along the tile set's rows of 6.
+local function build_cabin()
+	local function at(c, r, col, row, layer)
+		tilemap.set_tile("#walls", layer or "walls", c, #MAP - r + 1, row * 6 + col + 1)
+	end
+	for r, line in ipairs(MAP) do
+		for c = 1, #line do
+			local ch = line:sub(c, c)
+			if ch == "#" then
+				-- A wall shows bricks on each side that faces the cabin.
+				local up, down = not wall(c, r - 1), not wall(c, r + 1)
+				local left, right = not wall(c - 1, r), not wall(c + 1, r)
+				local col = left and 0 or (right and 2 or 1)
+				if up then at(c, r, col, 0)
+				elseif down then at(c, r, col, 2)
+				elseif left or right then at(c, r, col, 1)
+				elseif not wall(c + 1, r + 1) then at(c, r, 0, 3)
+				elseif not wall(c - 1, r + 1) then at(c, r, 1, 3)
+				elseif not wall(c + 1, r - 1) then at(c, r, 0, 4)
+				elseif not wall(c - 1, r - 1) then at(c, r, 1, 4)
+				else at(c, r, 1, 1) end
+			else
+				-- The back wall, shaded where it meets the walls.
+				local col = wall(c - 1, r) and 3 or (wall(c + 1, r) and 5 or 4)
+				local row = wall(c, r - 1) and 0 or (wall(c, r + 1) and 2 or 1)
+				at(c, r, col, row)
+				-- Plank platforms, on a layer of their own over the back wall: ends and middles.
+				if ch == "-" then
+					local l, rt = line:sub(c - 1, c - 1) == "-", line:sub(c + 1, c + 1) == "-"
+					at(c, r, (l and rt) and 5 or (rt and 4 or (l and 4 or 5)), (l and not rt) and 4 or 3, "platforms")
+				else
+					tilemap.set_tile("#walls", "platforms", c, #MAP - r + 1, 0)
+				end
+			end
+		end
+	end
+end
+
+-- --- Sprites ----------------------------------------------------------------------------------
+
+-- Where an animation's first frame has art, relative to the sprite's origin (its pivot), in the
+-- map's y-down pixels.
+local function box(self, animation)
+	local file = self.sheet.file
+	local frame = file.frames[file.by_name[animation].frames[1].frame]
+	return { left = frame.trim_x - frame.pivot_x, top = frame.trim_y - frame.pivot_y, w = frame.w, h = frame.h }
+end
+
+-- A sprite: a player drawing on a game object of its own. `kind` is "lit" (lit through the
+-- normal map by a light of its own), "glow" (added on, for things that shine) or "plain".
+local function sprite(self, animation, kind, z)
+	local id = factory.create("#anchor_factory", world(0, 0, z))
+	go.set_parent(id, go.get_id(), false) -- so the cabin shakes as one
+	local s = {
+		id = id,
+		z = z,
+		kind = kind,
+		player = spritebuddy.player(self.sheet, {
+			parent = id,
+			lit = kind == "lit",
+			factory = msg.url(kind == "glow" and "#glow_part_factory" or "#part_factory"),
+			lit_factory = msg.url("#lit_part_factory"),
+		}),
+		light = kind == "lit" and { x = 0, y = 0, z = 60, radius = 100000, color = vmath.vector3(1, 1, 1), brightness = 0, ambient = AMBIENT, size = 0.5, bands = 0 } or nil,
+	}
+	s.player:play(animation)
+	self.sprites[#self.sprites + 1] = s
+	return s
+end
+
+local function move(s, x, y)
+	s.x, s.y = x, y
+	go.set_position(world(x, y, s.z), s.id)
+end
+
+-- Puts a sprite's art (not its frame) with its bottom middle at (x, y), or with its top middle
+-- there when `hang` is set, like a chain from the ceiling.
+local function place(self, s, x, y, hang)
+	local b = box(self, s.player:animation_name())
+	move(s, math.floor(x - b.left - b.w / 2 + 0.5), math.floor(y - (hang and b.top or b.top + b.h) + 0.5))
+	return s
+end
+
+-- Puts a sprite's art with its top left corner at (x, y).
+local function corner(self, s, x, y)
+	local b = box(self, s.player:animation_name())
+	move(s, x - b.left, y - b.top)
+	return s
+end
+
+-- The top of a placed sprite's art.
+local function top(self, s)
+	return s.y + box(self, s.player:animation_name()).top
+end
+
+-- Calls `done` once, when the sprite's animation has played its last frame through.
+local function when_done(self, s, done)
+	local animation = s.player:animation_name()
+	local last = #self.sheet.file.by_name[animation].frames
+	local seen_last = false
+	s.player.on_frame = function(index)
+		if s.player:animation_name() ~= animation then
+			s.player.on_frame = nil
+		elseif index == last then
+			seen_last = true
+		elseif index == 1 and seen_last then
+			s.player.on_frame = nil
+			done()
+		end
+	end
+end
+
+local function remove(self, s)
+	s.player:delete()
+	go.delete(s.id)
+	for i, other in ipairs(self.sprites) do
+		if other == s then
+			table.remove(self.sprites, i)
+			break
+		end
+	end
+end
+
+-- Sets a lit sprite's own light to stand for every light, as seen from the middle of its art:
+-- from the way the most light comes from, as bright and as coloured as they all are together.
+local function shine(self, s)
+	local b = box(self, s.player:animation_name())
+	local x, y = s.x, s.y + b.top + b.h / 2
+	local total, r, g, bl, dx, dy, dz = 0, 0, 0, 0, 0, 0, 0
+	for _, l in ipairs(self.lights) do
+		local ex, ey = l.x - x, l.y - y
+		local fade = math.max(0, 1 - math.sqrt(ex * ex + ey * ey) / l.radius)
+		local amount = fade * fade * l.brightness -- the same falloff as the lit material's
+		if amount > 0 then
+			local length = math.sqrt(ex * ex + ey * ey + l.z * l.z)
+			dx, dy, dz = dx + ex / length * amount, dy + ey / length * amount, dz + l.z / length * amount
+			r, g, bl = r + l.color.x * amount, g + l.color.y * amount, bl + l.color.z * amount
+			total = total + amount
+		end
+	end
+	local light = s.light
+	if total == 0 then
+		light.brightness = 0
+		return
+	end
+	-- The light stands a little way off toward where the light comes from, so it falls across
+	-- the sprite from that side; its radius is too big to fade over the sprite.
+	local length = math.sqrt(dx * dx + dy * dy + dz * dz)
+	local p = world(x + dx / length * 80, y + dy / length * 80)
+	light.x, light.y, light.z = p.x, p.y, math.max(12, dz / length * 80)
+	light.color = vmath.vector3(r / total, g / total, bl / total)
+	light.brightness = 2.2 * total
+end
+
+-- Hands the lights to the walls' material: up to eight, the rest switched off.
+local function light_walls(self)
+	for i = 1, 8 do
+		local l = self.lights[i]
+		if l then
+			local p = world(l.x, l.y)
+			go.set("#walls", "light_pos" .. (i - 1), vmath.vector4(p.x, p.y, 0, l.radius))
+			go.set("#walls", "light_color" .. (i - 1), vmath.vector4(l.color.x, l.color.y, l.color.z, 0.5 * l.brightness))
+		else
+			go.set("#walls", "light_pos" .. (i - 1), vmath.vector4(0))
+		end
+	end
+end
+
+local function add_light(self, light)
+	light.z = light.z or 40
+	self.lights[#self.lights + 1] = light
+	return light
+end
+
+local function remove_light(self, light)
+	for i, l in ipairs(self.lights) do
+		if l == light then
+			table.remove(self.lights, i)
+			return
+		end
+	end
+end
+
+-- --- The game ---------------------------------------------------------------------------------
+
+function init(self)
+	msg.post(".", "acquire_input_focus")
+	self.sheet = assert(spritebuddy.load(PACK))
+	self.sprites = {}
+	self.lights = {}
+	self.held = {}
+	build_cabin()
+	go.set("#walls", "ambient", NIGHT)
+
+	-- The portholes, with moonlight streaming in. Lightning makes them flash.
+	self.portholes = {}
+	for _, x in ipairs({ 250, 640 }) do
+		place(self, sprite(self, "7-Objects_Window", "lit", Z.props), x, 205)
+		local beam = corner(self, sprite(self, "7-Objects_Window Light", "glow", Z.beams), x - 20, 165)
+		local light = add_light(self, { x = x, y = 175, z = 30, color = MOON, radius = 320, brightness = 0.9 })
+		self.portholes[#self.portholes + 1] = { beam = beam, light = light }
+	end
+
+	-- Candles: on the table, on the plank platform and on the barrel. Each flickers on its own.
+	local table_ = place(self, sprite(self, "7-Objects_Table", "lit", Z.props), 330, 448)
+	place(self, sprite(self, "7-Objects_Chair", "lit", Z.props), 266, 448)
+	place(self, sprite(self, "7-Objects_Bottles", "lit", Z.props), 355, 320)
+	local barrel = place(self, sprite(self, "7-Objects_Barrel", "lit", Z.props), 780, 384)
+	place(self, sprite(self, "7-Objects_Skull", "lit", Z.props), 690, 384)
+	place(self, sprite(self, "7-Objects_ChainBig", "lit", Z.props), 112, 64, true)
+	place(self, sprite(self, "7-Objects_ChainSmall", "lit", Z.props), 540, 64, true)
+	place(self, sprite(self, "7-Objects_ChainBig", "lit", Z.props), 760, 64, true)
+	local door = place(self, sprite(self, "7-Objects_Closed", "lit", Z.props), 150, 448)
+	self.candles = {}
+	for i, at in ipairs({ { 330, top(self, table_) }, { 470, 320 }, { 780, top(self, barrel) } }) do
+		local x, y = at[1], at[2]
+		-- A flame isn't lit: it shines.
+		place(self, sprite(self, "7-Objects_Candle", "plain", Z.props + 0.01), x, y + 2)
+		local halo = corner(self, sprite(self, "7-Objects_Candle Light", "glow", Z.glows), x - 29, y - 45)
+		local light = add_light(self, { x = x, y = y - 26, z = 24, color = CANDLE, radius = 220, brightness = 1.5 })
+		self.candles[i] = { halo = halo, light = light, seed = (i - 1) * 2.3 }
+	end
+
+	-- The Bomb Guy you play: he comes out of the door first.
+	self.player = sprite(self, "1-Player-Bomb Guy_Door-out", "lit", Z.actors)
+	self.me = { x = 150, y = 448, vy = 0, ground = true, facing = 1, busy = true }
+	when_done(self, self.player, function()
+		self.me.busy = false
+		self.player.player:play("1-Player-Bomb Guy_Idle")
+	end)
+	door.player:play("7-Objects_Opening")
+	when_done(self, door, function()
+		door.player:play("7-Objects_Closing")
+		when_done(self, door, function() door.player:play("7-Objects_Closed") end)
+	end)
+
+	-- A bald pirate on patrol, in and out of the light.
+	self.pirate = sprite(self, "2-Enemy-Bold Pirate_Run", "lit", Z.actors)
+	self.patrol = { x = 600, from = 420, to = 600, dir = -1, wait = 0, hurt = false }
+
+	self.time = 0
+	self.next_lightning = 3 -- the first flash comes soon, then every few seconds
+	self.lightning_at = -10
+	self.shake = 0
+	shared.pirate = self -- for the tests
+end
+
+local function lightning(self)
+	self.lightning_at = self.time
+	self.next_lightning = self.time + 5 + math.random() * 5
+end
+
+local function jump(self)
+	local me = self.me
+	if me.ground and not me.busy then
+		me.vy = -JUMP
+		me.ground = false
+	end
+end
+
+local function drop_bomb(self)
+	local me = self.me
+	if self.bomb or me.busy then
+		return
+	end
+	local x = math.floor(me.x + me.facing * 22 + 0.5)
+	local s = place(self, sprite(self, "7-Objects_Bomb-On", "lit", Z.actors), x, me.y)
+	local fuse = add_light(self, { x = x, y = top(self, s), z = 20, color = vmath.vector3(1, 0.48, 0.16), radius = 130, brightness = 1 })
+	self.bomb = { sprite = s, x = x, y = me.y, fuse = fuse, timer = FUSE }
+end
+
+local function flicker(self)
+	local t = self.time
+	for _, c in ipairs(self.candles) do
+		local f = 0.09 * math.sin(t * 9 + c.seed) + 0.06 * math.sin(t * 23 + c.seed * 3)
+		c.light.brightness = 1.5 + 3 * f
+		local a = math.max(0, 0.3 + 1.5 * f)
+		for _, part in ipairs(c.halo.player:part_ids()) do
+			go.set(msg.url(nil, part, "sprite"), "tint", vmath.vector4(a, a, a, 1))
+		end
+	end
+	-- Lightning: a bright flash, a second one a moment later, and a slow fade.
+	local since = t - self.lightning_at
+	local flash = 0
+	if since >= 0 then
+		flash = math.exp(-since * 7) + (since > 0.22 and 0.8 * math.exp(-(since - 0.22) * 4) or 0)
+	end
+	for _, p in ipairs(self.portholes) do
+		p.light.brightness = 0.9 + 5 * flash
+		p.light.radius = 320 + 400 * math.min(1, flash)
+		p.light.color = flash > 0.15 and FLASH or MOON
+		local a = 0.35 + 0.65 * math.min(1, flash)
+		for _, part in ipairs(p.beam.player:part_ids()) do
+			go.set(msg.url(nil, part, "sprite"), "tint", vmath.vector4(MOON.x * a, MOON.y * a, MOON.z * a, 1))
+		end
+	end
+end
+
+local function move_player(self, dt)
+	local me, s = self.me, self.player
+	local dir = 0
+	if not me.busy then
+		dir = (self.held.right and 1 or 0) - (self.held.left and 1 or 0)
+	end
+	if dir ~= 0 then
+		me.facing = dir
+	end
+	-- Across, stopping at walls; then down, landing on walls and (only from above) platforms.
+	local x = me.x + dir * RUN * dt
+	if not solid(x + 12 * dir, me.y - 4) and not solid(x + 12 * dir, me.y - 40) then
+		me.x = x
+	end
+	me.vy = me.vy + GRAVITY * dt
+	local y = me.y + me.vy * dt
+	local was_ground = me.ground
+	me.ground = false
+	if me.vy >= 0 then
+		local floor_y = math.floor(y / TILE) * TILE -- the top of the tile the feet would be in
+		-- Platforms only hold him when his feet were above them, so he jumps up through them.
+		local standing = false
+		for _, fx in ipairs({ me.x - 10, me.x + 10 }) do
+			if solid(fx, y) or (platform(fx, y) and me.y <= floor_y + 1) then
+				standing = true
+			end
+		end
+		if standing then
+			me.y, me.vy, me.ground = floor_y, 0, true
+		else
+			me.y = y
+		end
+	elseif solid(me.x, y - 44) then
+		me.vy = 0 -- bumped his head
+	else
+		me.y = y
+	end
+
+	if not me.busy then
+		local anim = "1-Player-Bomb Guy_Idle"
+		local now = s.player:animation_name()
+		if not me.ground then
+			anim = me.vy < 0 and "1-Player-Bomb Guy_Jump" or "1-Player-Bomb Guy_Fall"
+		elseif not was_ground then
+			anim = "1-Player-Bomb Guy_Ground"
+		elseif dir ~= 0 then
+			anim = "1-Player-Bomb Guy_Run"
+		elseif now == "1-Player-Bomb Guy_Ground" then
+			anim = nil -- still landing
+		end
+		if anim and now ~= anim then
+			s.player:play(anim)
+			if anim == "1-Player-Bomb Guy_Ground" then
+				when_done(self, s, function() s.player:play("1-Player-Bomb Guy_Idle") end)
+			end
+		end
+	end
+	move(s, math.floor(me.x + 0.5), math.floor(me.y + 0.5))
+	-- Flipped sprites are lit from the right side too.
+	if s.player.flip_x ~= (me.facing < 0) then
+		s.player:set_flip(me.facing < 0, false)
+	end
+end
+
+local function move_pirate(self, dt)
+	local patrol, s = self.patrol, self.pirate
+	if patrol.hurt then
+		return
+	end
+	if patrol.wait > 0 then
+		patrol.wait = patrol.wait - dt
+		if patrol.wait <= 0 then
+			s.player:play("2-Enemy-Bold Pirate_Run")
+		end
+	else
+		patrol.x = patrol.x + patrol.dir * 70 * dt
+		if patrol.x < patrol.from or patrol.x > patrol.to then
+			patrol.x = math.min(patrol.to, math.max(patrol.from, patrol.x))
+			patrol.dir = -patrol.dir
+			patrol.wait = 1.6
+			s.player:play("2-Enemy-Bold Pirate_Idle")
+		end
+	end
+	move(s, math.floor(patrol.x + 0.5), 448)
+	if s.player.flip_x ~= (patrol.dir < 0) then
+		s.player:set_flip(patrol.dir < 0, false)
+	end
+end
+
+local function update_bomb(self, dt)
+	local bomb = self.bomb
+	if not bomb then
+		return
+	end
+	bomb.timer = bomb.timer - dt
+	if not bomb.flash then
+		bomb.fuse.brightness = 0.9 + 0.5 * math.random() -- sparks
+		if bomb.timer > 0 then
+			return
+		end
+		-- Bang: the bomb becomes the explosion, which shines rather than being lit.
+		remove(self, bomb.sprite)
+		local boom = place(self, sprite(self, "7-Objects_Bomb Explotion", "glow", Z.glows), bomb.x, bomb.y + 20)
+		when_done(self, boom, function() go.set_scale(0.0001, boom.id) end)
+		bomb.sprite = boom
+		remove_light(self, bomb.fuse)
+		bomb.flash = add_light(self, { x = bomb.x, y = bomb.y - 30, z = 50, color = vmath.vector3(1, 0.75, 0.44), radius = 640, brightness = 6 })
+		bomb.age = 0
+		self.shake = 1
+		local patrol = self.patrol
+		if math.abs(patrol.x - bomb.x) < 140 and not patrol.hurt then
+			patrol.hurt = true
+			self.pirate.player:play("2-Enemy-Bold Pirate_Hit")
+			when_done(self, self.pirate, function()
+				patrol.hurt = false
+				self.pirate.player:play("2-Enemy-Bold Pirate_Run")
+			end)
+		end
+		return
+	end
+	bomb.age = bomb.age + dt
+	bomb.flash.brightness = 6 * math.exp(-bomb.age * 3)
+	if bomb.age > 1.6 then
+		remove_light(self, bomb.flash)
+		remove(self, bomb.sprite)
+		self.bomb = nil
+	end
+end
+
+function update(self, dt)
+	dt = math.min(dt, 0.1)
+	self.time = self.time + dt
+	move_player(self, dt)
+	move_pirate(self, dt)
+	update_bomb(self, dt)
+	flicker(self)
+	if self.time > self.next_lightning then
+		lightning(self)
+	end
+	-- Shake the cabin after an explosion.
+	self.shake = math.max(0, self.shake - dt * 3)
+	local shake = vmath.vector3((math.random() - 0.5) * 14 * self.shake, (math.random() - 0.5) * 14 * self.shake, 0)
+	go.set_position(shake, ".")
+	-- Each sprite moves on, then gets its light for this frame.
+	for _, s in ipairs(self.sprites) do
+		s.player:update(dt)
+		if s.light then
+			shine(self, s)
+			s.player:apply_light(s.light)
+		end
+	end
+	light_walls(self)
+	label.set_text("#status", "Arrows run, Space jumps, B drops a bomb")
+end
+
+function on_message(self, message_id, message)
+	-- The tests drive the example this way.
+	if message_id == hash("hold") then
+		self.held[message.key] = message.down
+	elseif message_id == hash("lightning") then
+		lightning(self)
+	elseif message_id == hash("bomb") then
+		drop_bomb(self)
+	end
+end
+
+function on_input(self, action_id, action)
+	if not action_id then
+		return
+	end
+	if (action_id == hash("jump") or action_id == hash("up")) and action.pressed then
+		jump(self)
+	elseif action_id == hash("bomb") and action.pressed then
+		drop_bomb(self)
+	elseif action_id == hash("left") or action_id == hash("right") then
+		local key = action_id == hash("left") and "left" or "right"
+		if action.pressed then
+			self.held[key] = true
+		elseif action.released then
+			self.held[key] = nil
+		end
+	end
+end
+
+function final(self)
+	for _, s in ipairs(self.sprites) do
+		s.player:delete()
+	end
+	shared.pirate = nil
+end

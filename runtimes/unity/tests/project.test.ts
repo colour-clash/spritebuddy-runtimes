@@ -45,6 +45,24 @@ describe('the Unity package and example project', () => {
     expect(unityTop).toEqual(sharedTop);
   });
 
+  it('play the same pirate art as the playground, with every animation the demo names', () => {
+    for (const name of ['pirate.anims.json', 'pirate.png', 'pirate_n.png', 'tiles.png']) {
+      expect(
+        read(`${ART}/pirate/${name}`).equals(read(`playground/assets/pirate-room/${name}`)),
+        name,
+      ).toBe(true);
+    }
+    const names = parseFile(
+      JSON.parse(read(`${ART}/pirate/pirate.anims.json`).toString('utf8')),
+    ).animations.map((a) => a.name);
+    const source = read(
+      'runtimes/unity/examples/Assets/SpriteBuddyExamples/Scripts/PirateDemo.cs',
+    ).toString('utf8');
+    const used = new Set([...source.matchAll(/"(\d-[^"]+_[^"]+)"/g)].map((m) => m[1]!));
+    expect(used.size).toBeGreaterThan(10);
+    for (const name of used) expect(names, name).toContain(name);
+  });
+
   it('have the frame event sounds as WAV files', () => {
     for (const name of ['squelch', 'hop', 'land']) {
       const wav = read(`runtimes/unity/examples/Assets/SpriteBuddyExamples/Audio/${name}.wav`);

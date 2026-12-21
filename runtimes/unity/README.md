@@ -90,6 +90,9 @@ press Play:
 - **FrameEvents**: frame events playing sounds. The slime's walk has a `squelch` event on its
   first frame, and its jump `hop` and `land`; `FrameEventSounds` plays a clip for each, and the
   screen lists them as they fire.
+- **Pirate**: a pitch-dark pirate cabin (Pixel Frog's CC0 Pirate Bomb art, the playground's
+  copy) lit only by URP 2D lights: flickering candles, moonlight through the portholes,
+  lightning, and bombs (B) that light the whole room. The arrow keys run; Space or Up jumps.
 
 The example project uses the package from this folder (`file:../../package`),
 so changes to the package show up straight away.

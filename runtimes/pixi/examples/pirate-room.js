@@ -47,9 +47,9 @@ await app.init({
 document.getElementById('stage').append(app.canvas);
 
 const sb = spriteBuddy(PIXI);
-// `load` also loads the normal map the file names (pirate_pack_n.png), which lit sprites need.
+// `load` also loads the normal map the file names (pirate_n.png), which lit sprites need.
 const [sheet, tiles] = await Promise.all([
-  sb.load(asset('pirate_pack.anims.json')),
+  sb.load(asset('pirate.anims.json')),
   PIXI.Assets.load(asset('tiles.png')),
 ]);
 tiles.source.scaleMode = 'nearest';

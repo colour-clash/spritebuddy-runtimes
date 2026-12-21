@@ -26,6 +26,17 @@ describe('the Defold example art', () => {
     }
   });
 
+  it('has the same pirate art as the playground', () => {
+    for (const name of ['pirate.anims.json', 'pirate.png', 'pirate_n.png', 'tiles.png']) {
+      expect(
+        read(`runtimes/defold/examples/art/${name}`).equals(
+          read(`playground/assets/pirate-room/${name}`),
+        ),
+        name,
+      ).toBe(true);
+    }
+  });
+
   it('is a valid runtime file with the events the example listens for', () => {
     const schema = json('schema/spritebuddy-animations.v3.schema.json');
     const validate = new Ajv2020({ strict: true, allErrors: true }).compile(schema);
