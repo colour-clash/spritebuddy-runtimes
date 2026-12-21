@@ -124,8 +124,8 @@ Each frame of the sheet is its own one-frame atlas animation, made at run time w
 ## Example
 
 Open this `defold` folder in the Defold editor (File → Open Project → `game.project`) and press
-Project → Build. Keys 1, 2 and 3 switch between three examples, all playing a slime exported
-from SpriteBuddy Pro:
+Project → Build. Keys 1 to 4 switch between four examples, all playing art exported from
+SpriteBuddy Pro:
 
 1. **Slimes** (`examples/slimes.collection`): two slimes placed in the collection and one made
    by a factory, one wearing a hat drawn as a live layer. Click a slime, or press Space, to make
@@ -135,9 +135,16 @@ from SpriteBuddy Pro:
    The arrow keys move the slime and Space jumps.
 3. **Frame events** (`examples/events.collection`): the walk tags a `"squelch"` on each step and
    the jump a `"land"`; each `frame_event` plays a sound and is logged on screen. Space jumps.
+4. **Pirate cabin** (`examples/pirate/pirate.collection`): a dark ship's cabin from Pixel Frog's
+   CC0 [Pirate Bomb](https://pixelfrog-assets.itch.io/pirate-bomb) art, lit only by flickering
+   candles, moonlit portholes, lightning and bombs. A lit sprite takes one light, so the script
+   gives each sprite a light of its own (`player:apply_light(light)`), set every frame to stand
+   for all the lights at once. The walls are a tile map whose own material
+   (`cabin_walls.material`) adds up to eight lights. The arrow keys run, Space jumps and B drops
+   a bomb.
 
 The example art in `examples/art/` is a copy of the repository's example slime, with those two
-frame events added.
+frame events added, and of the playground's pirate art (`pirate.*` and `tiles.png`).
 
 ## Tests
 

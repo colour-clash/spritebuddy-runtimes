@@ -15,6 +15,9 @@ All runtimes share one version while they are below 1.0.
   normal map, down from 2.4 MB).
 - Godot example `examples/pirate_demo.tscn`: the pirate cabin with a `CanvasModulate` for the dark
   and a `PointLight2D` per candle, porthole and bomb, built in code from a text map.
+- Defold example 4, the pirate cabin (`examples/pirate/`): each lit sprite gets a light of its own
+  standing for all the cabin's lights, and the walls are a tile map with a material that adds up
+  to eight lights.
 - npm metadata: `@spritebuddy/core` 0.3.1, `@spritebuddy/pixi` 0.5.1 and `@spritebuddy/phaser` 0.3.1
   point their Repository, Homepage and Issues links at `github.com/colour-clash` after the GitHub
   account rename. No code changes. `@spritebuddy/cocos` 0.5.0 already had the new links.

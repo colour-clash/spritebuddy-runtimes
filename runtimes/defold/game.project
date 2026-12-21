@@ -22,5 +22,5 @@ default_texture_min_filter = nearest
 default_texture_mag_filter = nearest
 
 [spritebuddy]
-files = /examples/art/slime.anims.json
+files = /examples/art/slime.anims.json, /examples/art/pirate.anims.json
 fixtures = ../../schema/fixtures
