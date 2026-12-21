@@ -55,6 +55,12 @@ export const groups = [
           'A mole miner with a walk for each of eight directions, rock walls from a collision map, lantern posts to walk behind, and lanterns that light it through its normal map. Click the preview, then walk with the cursor keys.',
       },
       {
+        id: 'pixi/pirate-room',
+        title: 'Pirate cabin by candlelight',
+        about:
+          "A dark ship's cabin lit only by flickering candles and moonlight through the portholes, with lightning now and then. Every character and prop is lit through its normal map from all the lights at once. Click the preview, then run with the cursor keys; Space jumps and B drops a bomb.",
+      },
+      {
         id: 'pixi/stress',
         title: 'Lighting stress test',
         about:

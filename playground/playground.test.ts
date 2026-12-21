@@ -92,6 +92,26 @@ describe('example assets', () => {
     expect(size('mine_overlay.png')).toEqual(size('mine.png'));
   });
 
+  it('include a valid pirate pack with its normal map, and the cabin tiles', () => {
+    const dir = 'playground/assets/pirate-room';
+    const pack = JSON.parse(read(`${dir}/pirate_pack.anims.json`).toString('utf8'));
+    const schema = JSON.parse(read('schema/spritebuddy-animations.v3.schema.json').toString());
+    const validate = new Ajv2020({ strict: true, allErrors: true }).compile(schema);
+    expect(validate(pack) ? null : validate.errors).toBeNull();
+    const file = parseFile(pack);
+    expect(file.normals).toBe('pirate_pack_n.png');
+    const names = file.animations.map((a) => a.name);
+    for (const name of ['1-Player-Bomb Guy_Run', '7-Objects_Candle', '7-Objects_Window Light'])
+      expect(names).toContain(name);
+    const size = (name: string) => {
+      const png = read(`${dir}/${name}`);
+      return [png.readUInt32BE(16), png.readUInt32BE(20)];
+    };
+    expect(size('pirate_pack.png')).toEqual(pack.size);
+    expect(size('pirate_pack_n.png')).toEqual(pack.size);
+    expect(size('tiles.png')).toEqual([384, 320]); // 6 × 5 tiles of 64 px
+  });
+
   it('are the same in the Godot lighting example', () => {
     for (const name of ['slime.png', 'slime_n.png', 'slime.anims.json']) {
       const copy = read(`runtimes/godot/examples/art/lit/${name}`);
@@ -456,6 +476,51 @@ describe('browser examples', () => {
     await expect.poll(() => mole('playing')).toBe(false);
     expect(await mole('animation')).toBe('mixamo_com_ne');
     expect(await page.textContent('#status')).toMatch(/^Facing north-east/);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
+  it('the PixiJS pirate cabin lights its sprites from the candles, the moon, lightning and bombs', async () => {
+    const { page, errors } = await open('pixi/pirate-room', 'pirateRoomExample');
+    await page.setViewportSize({ width: 1000, height: 700 }); // the canvas is shown 1:1
+    /* eslint-disable @typescript-eslint/no-explicit-any */
+    const example = <T>(fn: (e: any) => T) =>
+      page.evaluate(`(${fn.toString()})(window.pirateRoomExample)`) as Promise<T>;
+    /* eslint-enable @typescript-eslint/no-explicit-any */
+    // Two portholes and three candles light the cabin; the Bomb Guy comes out of the door first.
+    expect(await example((e) => e.sources.length)).toBe(5);
+    await expect.poll(() => example((e) => e.me.busy), { timeout: 10_000 }).toBe(null);
+
+    // Stands the Bomb Guy somewhere and measures him: about 40 × 40 pixels above his feet.
+    const at = async (x: number) => {
+      await page.evaluate((x) => ((window as any).pirateRoomExample.me.x = x), x); // eslint-disable-line @typescript-eslint/no-explicit-any
+      await page.waitForTimeout(400);
+      return brightness(page, '#stage canvas', [x - 20, 408, x + 20, 446]);
+    };
+    const total = (b: { left: number; right: number }) => b.left + b.right;
+    const dark = await at(560); // between the candles, below the portholes
+    const right = await at(385); // just right of the table's candle (x 330)
+    const left = await at(275); // just left of it
+    expect(total(right)).toBeGreaterThan(total(dark) * 1.5);
+    // Lit from the side the candle is on.
+    expect(right.left).toBeGreaterThan(right.right);
+    expect(left.right).toBeGreaterThan(left.left);
+
+    // Lightning lights him up through the portholes.
+    await at(560);
+    const before = await example((e) => e.player.light.brightness);
+    await example((e) => e.lightning());
+    await page.waitForTimeout(50);
+    expect(await example((e) => e.player.light.brightness)).toBeGreaterThan(before * 2);
+
+    // A bomb's fuse is a light, its explosion a much brighter one, and both go when it's over.
+    await page.waitForTimeout(1500);
+    await example((e) => e.dropBomb());
+    expect(await example((e) => e.sources.length)).toBe(6);
+    await expect.poll(() => example((e) => !!e.bomb()?.flash), { timeout: 5000 }).toBe(true);
+    expect(await example((e) => e.player.light.brightness)).toBeGreaterThan(before * 2);
+    await expect.poll(() => example((e) => e.bomb()), { timeout: 5000 }).toBe(null);
+    expect(await example((e) => e.sources.length)).toBe(5);
     expect(errors).toEqual([]);
     await page.close();
   }, 60_000);
