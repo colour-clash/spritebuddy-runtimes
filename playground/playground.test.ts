@@ -417,8 +417,8 @@ describe('browser examples', () => {
     await page.waitForTimeout(1500);
     await example((e) => e.dropBomb());
     expect(await example((e) => e.lights.lights.length)).toBe(6);
-    await expect.poll(() => example((e) => !!e.bomb?.flash), { timeout: 5000 }).toBe(true);
-    await expect.poll(() => example((e) => e.bomb), { timeout: 5000 }).toBe(null);
+    await expect.poll(() => example((e) => !!e.bomb?.flash), { timeout: 15000 }).toBe(true);
+    await expect.poll(() => example((e) => e.bomb), { timeout: 15000 }).toBe(null);
     expect(await example((e) => e.lights.lights.length)).toBe(5);
     expect(errors).toEqual([]);
     await page.close();

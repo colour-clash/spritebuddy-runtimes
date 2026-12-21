@@ -21,6 +21,8 @@ All runtimes share one version while they are below 1.0.
 - Cocos Creator scene `assets/scenes/pirate`: the pirate cabin with one `sb.light()` per lit sprite,
   set every frame to stand for all the cabin's lights, and the walls lit by a light map multiplied
   over them.
+- Unity scene `Pirate`: the pirate cabin lit by URP's 2D lights, a Point Light 2D for each candle,
+  porthole and bomb under a dim Global Light 2D.
 - npm metadata: `@spritebuddy/core` 0.3.1, `@spritebuddy/pixi` 0.5.1 and `@spritebuddy/phaser` 0.3.1
   point their Repository, Homepage and Issues links at `github.com/colour-clash` after the GitHub
   account rename. No code changes. `@spritebuddy/cocos` 0.5.0 already had the new links.

@@ -374,6 +374,43 @@ function frameEventsScene() {
   return scene([mainCamera(2), daylight(), slime, demo]);
 }
 
+/** The pirate cabin: the script builds the cabin and puts these lights where they belong. */
+function pirateScene() {
+  const PIRATE = `${ART}/pirate`;
+  const point = (name, rgb, intensity, outer, height) => ({
+    name,
+    components: [light2D({ type: 'point', intensity, rgb, inner: 0, outer, height })],
+  });
+  // Sizes in units of 64 sheet pixels (the script's pixels per unit).
+  const candles = [1, 2, 3].map((i) => point(`Candle Light ${i}`, [1, 0.65, 0.3], 1.2, 3.4, 0.4));
+  const moons = [1, 2].map((i) => point(`Moonlight ${i}`, [0.49, 0.61, 1], 0.8, 5, 0.5));
+  const fuse = point('Fuse Light', [1, 0.48, 0.16], 1, 2, 0.3);
+  const blast = point('Blast Light', [1, 0.75, 0.44], 3, 10, 1.9);
+  const night = {
+    name: 'Night (Global Light 2D)',
+    components: [light2D({ type: 'global', intensity: 0.1, rgb: [0.6, 0.6, 1] })],
+  };
+  const light = (o) => `{fileID: ${o.components[0].id}}`;
+  const demo = {
+    name: 'Pirate Demo',
+    components: [
+      mono(
+        asset.script(`${EXAMPLES}/Scripts/PirateDemo.cs`),
+        () =>
+          `  file: ${asset.text(`${PIRATE}/pirate.anims.json`)}\n` +
+          `  sheet: ${asset.texture(`${PIRATE}/pirate.png`)}\n` +
+          `  normalMap: ${asset.texture(`${PIRATE}/pirate_n.png`)}\n` +
+          `  tiles: ${asset.texture(`${PIRATE}/tiles.png`)}\n` +
+          `  unlit: ${ref(2100000, URP_SPRITE_UNLIT, 2)}\n` +
+          `  candleLights:\n${candles.map((c) => `  - ${light(c)}\n`).join('')}` +
+          `  moonLights:\n${moons.map((m) => `  - ${light(m)}\n`).join('')}` +
+          `  fuseLight: ${light(fuse)}\n  blastLight: ${light(blast)}\n`,
+      ),
+    ],
+  };
+  return scene([mainCamera(4.2), night, ...candles, ...moons, fuse, blast, demo]);
+}
+
 // --- Writing and checking ----------------------------------------------------------------------
 
 const SCENES = () =>
@@ -381,6 +418,7 @@ const SCENES = () =>
     [`${EXAMPLES}/Scenes/Slimes.unity`, slimesScene()],
     [`${EXAMPLES}/Scenes/Candle.unity`, candleScene()],
     [`${EXAMPLES}/Scenes/FrameEvents.unity`, frameEventsScene()],
+    [`${EXAMPLES}/Scenes/Pirate.unity`, pirateScene()],
   ]);
 
 // Unity makes these in the example project when it opens it (the URP assets ExampleSetup makes).
