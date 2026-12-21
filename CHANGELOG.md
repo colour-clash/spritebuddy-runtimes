@@ -13,6 +13,8 @@ All runtimes share one version while they are below 1.0.
   once on every sprite, the walls included. The browser examples share a trimmed copy of the
   pirate export with only the animations the cabin plays (`pirate.png`, about 300 KB with its
   normal map, down from 2.4 MB).
+- Godot example `examples/pirate_demo.tscn`: the pirate cabin with a `CanvasModulate` for the dark
+  and a `PointLight2D` per candle, porthole and bomb, built in code from a text map.
 - npm metadata: `@spritebuddy/core` 0.3.1, `@spritebuddy/pixi` 0.5.1 and `@spritebuddy/phaser` 0.3.1
   point their Repository, Homepage and Issues links at `github.com/colour-clash` after the GitHub
   account rename. No code changes. `@spritebuddy/cocos` 0.5.0 already had the new links.

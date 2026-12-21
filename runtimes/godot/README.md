@@ -49,6 +49,13 @@ from the side the flame is on, under a `CanvasModulate` that darkens the room. T
 unshaded `CanvasItemMaterial` and `use_normals = false`, because it makes the light. The arrow
 keys move the slime and Space makes it jump.
 
+`examples/pirate_demo.tscn` (open it and press F6) is a dark pirate ship's cabin from Pixel Frog's
+CC0 [Pirate Bomb](https://pixelfrog-assets.itch.io/pirate-bomb) art, lit only by flickering
+candles, moonlit portholes, lightning and bombs. A `CanvasModulate` makes it nearly black, and
+each light is a `PointLight2D` that lights the walls and, through the exported normal map, every
+character and prop, several lights at once. The cabin is built in code from a little text map.
+The arrow keys run, Space jumps and B drops a bomb.
+
 `examples/sounds_demo.tscn` (open it and press F6) plays a sound on a frame event: the hop has
 the event `jump` on its take-off frame and `land` on its landing frame, and the scene connects
 `frame_event` to the `AudioStreamPlayer` of the same name. Click the slime, or press Space.
