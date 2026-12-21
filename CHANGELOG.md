@@ -4,6 +4,11 @@ All runtimes share one version while they are below 1.0.
 
 ## Unreleased
 
+- New PixiJS example, `pixi/pirate-room`: a pitch-dark pirate cabin (Pixel Frog's CC0 Pirate Bomb
+  art) lit only by flickering candles and moonlight through the portholes, with lightning flashes
+  and bombs that light the room. Every character and prop is lit through its normal map from all
+  the lights at once (each sprite's light is set every frame to stand for them), and the walls by
+  a light map.
 - `pixi/mole-mine`: the light fades between lanterns instead of sliding across, which flashed
   on the mole's helmet as it passed over.
 - New PixiJS example, `pixi/mole-mine`: a mole miner walks a mine with the cursor keys, with a walk
