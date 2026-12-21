@@ -34,6 +34,13 @@ export const DEMOS = [
     scriptUuid: '89887192-6fe2-4edc-9878-cfabf73e310c',
     background: [29, 34, 48],
   },
+  {
+    scene: 'pirate',
+    script: 'PirateDemo',
+    sceneUuid: 'a57f74cc-4fcd-49bf-b8ca-35c4520fb41b',
+    scriptUuid: 'ee9c52d4-d3bb-4176-8a8b-9f917888af97',
+    background: [0, 0, 0],
+  },
 ];
 export const HELPERS = [{ script: 'status', scriptUuid: 'a709ecdb-ef34-40dc-9e98-16a74c868a78' }];
 

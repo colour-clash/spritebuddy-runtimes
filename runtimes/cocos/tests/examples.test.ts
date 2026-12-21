@@ -41,6 +41,23 @@ describe('the Cocos example', () => {
     }
   });
 
+  it('has the same pirate art as the playground', () => {
+    for (const name of ['pirate.anims.json', 'pirate.png', 'pirate_n.png', 'tiles.png']) {
+      expect(
+        read(`assets/resources/pirate/${name}`).equals(
+          readFileSync(join(__dirname, '../../../playground/assets/pirate-room', name)),
+        ),
+        name,
+      ).toBe(true);
+    }
+    const file = parseFile(json('assets/resources/pirate/pirate.anims.json'));
+    const names = file.animations.map((a) => a.name);
+    const source = read('assets/scripts/PirateDemo.ts').toString('utf8');
+    const used = new Set([...source.matchAll(/'(\d-[^']+_[^']+)'/g)].map((m) => m[1]!));
+    expect(used.size).toBeGreaterThan(10);
+    for (const name of used) expect(names, name).toContain(name);
+  });
+
   it('has a sound for every frame event', () => {
     const file = parseFile(json('assets/resources/slime/slime.anims.json'));
     const events = new Set(file.animations.flatMap((a) => a.frames.flatMap((f) => f.events)));
@@ -128,6 +145,8 @@ describe('the Cocos example', () => {
       .map((f) => read(`assets/scripts/${f}`).toString('utf8'))
       .join('\n');
     expect(sources).toContain("sb.load('slime/slime.anims')");
+    expect(sources).toContain("sb.load('pirate/pirate.anims')");
+    expect(sources).toContain("resources.load('pirate/tiles', ImageAsset");
     expect(sources).toContain('sb.loadEffect()');
     expect(read('assets/resources/spritebuddy/spritebuddy-lit.effect').length).toBeGreaterThan(0);
   });

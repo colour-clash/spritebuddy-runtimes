@@ -18,6 +18,9 @@ All runtimes share one version while they are below 1.0.
 - Defold example 4, the pirate cabin (`examples/pirate/`): each lit sprite gets a light of its own
   standing for all the cabin's lights, and the walls are a tile map with a material that adds up
   to eight lights.
+- Cocos Creator scene `assets/scenes/pirate`: the pirate cabin with one `sb.light()` per lit sprite,
+  set every frame to stand for all the cabin's lights, and the walls lit by a light map multiplied
+  over them.
 - npm metadata: `@spritebuddy/core` 0.3.1, `@spritebuddy/pixi` 0.5.1 and `@spritebuddy/phaser` 0.3.1
   point their Repository, Homepage and Issues links at `github.com/colour-clash` after the GitHub
   account rename. No code changes. `@spritebuddy/cocos` 0.5.0 already had the new links.
