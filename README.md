@@ -24,7 +24,8 @@ Every runtime reads one file, the [runtime file](docs/format.md) (`<name>.anims.
    with **Also write `<name>.anims.json`** ticked. You get `<name>.png` and `<name>.anims.json`.
 2. Pick your runtime from the table above and follow its README.
 3. Or start from an [example](playground): a plain canvas, PixiJS 8, Phaser 4, Godot 4, Cocos
-   Creator 3.8, Defold and Unity 6, all playing the same slime.
+   Creator 3.8, Defold and Unity 6, all playing the same slime, and (all but the plain canvas)
+   lighting a dark pirate cabin with normal maps.
 
 ## The format
 
