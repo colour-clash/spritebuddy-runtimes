@@ -65,41 +65,14 @@ describe('example assets', () => {
     }
   });
 
-  it('include a valid mole for the mole mine, with a collision map the size of the mine', () => {
-    const mole = JSON.parse(read('playground/assets/mole-mine/mole.anims.json').toString('utf8'));
-    const schema = JSON.parse(read('schema/spritebuddy-animations.v3.schema.json').toString());
-    const validate = new Ajv2020({ strict: true, allErrors: true }).compile(schema);
-    expect(validate(mole) ? null : validate.errors).toBeNull();
-    const file = parseFile(mole);
-    expect(file.animations.map((a) => a.name.replace('mixamo_com_', ''))).toEqual([
-      's',
-      'sw',
-      'w',
-      'nw',
-      'n',
-      'ne',
-      'e',
-      'se',
-    ]);
-    expect(file.normals).toBe('mole_n.png');
-    const size = (name: string) => {
-      const png = read(`playground/assets/mole-mine/${name}`);
-      return [png.readUInt32BE(16), png.readUInt32BE(20)];
-    };
-    expect(size('mole.png')).toEqual(mole.size);
-    expect(size('mole_n.png')).toEqual(mole.size);
-    expect(size('mine_map.png')).toEqual(size('mine.png'));
-    expect(size('mine_overlay.png')).toEqual(size('mine.png'));
-  });
-
   it('include a valid pirate pack with its normal map, and the cabin tiles', () => {
     const dir = 'playground/assets/pirate-room';
-    const pack = JSON.parse(read(`${dir}/pirate_pack.anims.json`).toString('utf8'));
+    const pack = JSON.parse(read(`${dir}/pirate.anims.json`).toString('utf8'));
     const schema = JSON.parse(read('schema/spritebuddy-animations.v3.schema.json').toString());
     const validate = new Ajv2020({ strict: true, allErrors: true }).compile(schema);
     expect(validate(pack) ? null : validate.errors).toBeNull();
     const file = parseFile(pack);
-    expect(file.normals).toBe('pirate_pack_n.png');
+    expect(file.normals).toBe('pirate_n.png');
     const names = file.animations.map((a) => a.name);
     for (const name of ['1-Player-Bomb Guy_Run', '7-Objects_Candle', '7-Objects_Window Light'])
       expect(names).toContain(name);
@@ -107,8 +80,8 @@ describe('example assets', () => {
       const png = read(`${dir}/${name}`);
       return [png.readUInt32BE(16), png.readUInt32BE(20)];
     };
-    expect(size('pirate_pack.png')).toEqual(pack.size);
-    expect(size('pirate_pack_n.png')).toEqual(pack.size);
+    expect(size('pirate.png')).toEqual(pack.size);
+    expect(size('pirate_n.png')).toEqual(pack.size);
     expect(size('tiles.png')).toEqual([384, 320]); // 6 × 5 tiles of 64 px
   });
 
@@ -374,112 +347,6 @@ describe('browser examples', () => {
     await page.close();
   }, 60_000);
 
-  it('the PixiJS mole mine walks eight ways, stops at walls and is lit by the nearest lantern', async () => {
-    const { page, errors } = await open('pixi/mole-mine', 'moleMineExample');
-    await page.setViewportSize({ width: 1000, height: 900 }); // the canvas is shown at 2×
-    const mole = (key: string) =>
-      page.evaluate((key) => (window as any).moleMineExample.mole[key], key); // eslint-disable-line @typescript-eslint/no-explicit-any
-    // The green blobs on the collision map are the two lanterns.
-    const lanterns = await page.evaluate(
-      () => (window as any).moleMineExample.lanterns.map(({ x, y }: any) => ({ x, y })), // eslint-disable-line @typescript-eslint/no-explicit-any
-    );
-    expect(lanterns).toEqual([
-      { x: 288, y: 10 },
-      { x: 169, y: 260 },
-    ]);
-    // The overlay is cut into its two pieces, each standing at its lowest pixel: the top lantern
-    // and the lantern on its post, whose foot is at y = 316.
-    const pieces = await page.evaluate(
-      () => (window as any).moleMineExample.pieces.map((p: any) => [p.x, p.y, p.zIndex]), // eslint-disable-line @typescript-eslint/no-explicit-any
-    );
-    expect(pieces).toEqual([
-      [276, 0, 15],
-      [103, 208, 316],
-    ]);
-
-    // Puts the mole's feet somewhere, lets the light glide over, and measures the mole: drawn
-    // 1.3× as big, it is about 30 × 44 mine pixels above its feet, and the canvas is shown at 2×.
-    const at = async (x: number, y: number) => {
-      await page.evaluate(
-        ([x, y]) => Object.assign((window as any).moleMineExample.feet, { x, y }), // eslint-disable-line @typescript-eslint/no-explicit-any
-        [x, y] as const,
-      );
-      await page.waitForTimeout(1500);
-      return brightness(page, '#stage canvas', [2 * (x - 15), 2 * (y - 44), 2 * (x + 15), 2 * y]);
-    };
-    const total = (b: { left: number; right: number }) => b.left + b.right;
-    const far = await at(400, 250);
-    expect(await page.textContent('#status')).toMatch(/out of reach of lantern 2/);
-    const left = await at(140, 262);
-    const right = await at(200, 262);
-    expect(total(left)).toBeGreaterThan(total(far) * 1.3);
-    // Lit from the side the lantern is on.
-    expect(left.right).toBeGreaterThan(left.left);
-    expect(right.left).toBeGreaterThan(right.right);
-    expect(await page.textContent('#status')).toMatch(/lit by lantern 2/);
-
-    // Moving to the other lantern, the light fades out, jumps and fades back in: it is only ever
-    // at a lantern, never on its way between them (passing over the mole, which flashed).
-    const samples = await page.evaluate(async () => {
-      const example = (window as any).moleMineExample; // eslint-disable-line @typescript-eslint/no-explicit-any
-      Object.assign(example.feet, { x: 250, y: 90 });
-      const seen: number[][] = [];
-      const until = performance.now() + 1500;
-      while (performance.now() < until) {
-        await new Promise(requestAnimationFrame);
-        seen.push([example.light.x, example.light.y, example.light.brightness]);
-      }
-      return seen;
-    });
-    for (const [x, y] of samples)
-      expect([
-        [288, 10],
-        [169, 260],
-      ]).toContainEqual([x, y]);
-    expect(Math.min(...samples.map((s) => s[2]!))).toBeLessThan(0.3);
-    expect(samples.at(-1)!.slice(0, 2)).toEqual([288, 10]);
-    expect(samples.at(-1)![2]).toBeGreaterThan(2);
-    expect(await page.textContent('#status')).toMatch(/lit by lantern 1/);
-
-    // Walking left from the middle, the mole stops at the rocks rather than walking into them.
-    await at(250, 200);
-    await page.keyboard.down('ArrowLeft');
-    await expect.poll(() => mole('animation')).toBe('mixamo_com_w');
-    const x = () => page.evaluate(() => (window as any).moleMineExample.feet.x); // eslint-disable-line @typescript-eslint/no-explicit-any
-    await expect.poll(x, { timeout: 10_000 }).toBeLessThan(160);
-    let last = await x();
-    await expect
-      .poll(
-        async () => {
-          const now = await x();
-          const still = now === last;
-          last = now;
-          return still;
-        },
-        { timeout: 10_000, intervals: [300] },
-      )
-      .toBe(true);
-    const feet = await page.evaluate(() => (window as any).moleMineExample.feet); // eslint-disable-line @typescript-eslint/no-explicit-any
-    expect(feet.x).toBeGreaterThan(100);
-    expect(
-      await page.evaluate(({ x, y }) => (window as any).moleMineExample.blocked(x, y), feet),
-    ).toBe(false); // eslint-disable-line @typescript-eslint/no-explicit-any
-    await page.keyboard.up('ArrowLeft');
-
-    // Two keys walk diagonally; letting go stops the walk, facing the same way.
-    await page.keyboard.down('ArrowUp');
-    await page.keyboard.down('ArrowRight');
-    await expect.poll(() => mole('animation')).toBe('mixamo_com_ne');
-    expect(await mole('playing')).toBe(true);
-    await page.keyboard.up('ArrowUp');
-    await page.keyboard.up('ArrowRight');
-    await expect.poll(() => mole('playing')).toBe(false);
-    expect(await mole('animation')).toBe('mixamo_com_ne');
-    expect(await page.textContent('#status')).toMatch(/^Facing north-east/);
-    expect(errors).toEqual([]);
-    await page.close();
-  }, 60_000);
-
   it('the PixiJS pirate cabin lights its sprites from the candles, the moon, lightning and bombs', async () => {
     const { page, errors } = await open('pixi/pirate-room', 'pirateRoomExample');
     await page.setViewportSize({ width: 1000, height: 700 }); // the canvas is shown 1:1
@@ -521,6 +388,38 @@ describe('browser examples', () => {
     expect(await example((e) => e.player.light.brightness)).toBeGreaterThan(before * 2);
     await expect.poll(() => example((e) => e.bomb()), { timeout: 5000 }).toBe(null);
     expect(await example((e) => e.sources.length)).toBe(5);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
+  it('the Phaser pirate cabin is lit by its candles and portholes, lightning and bombs', async () => {
+    const { page, errors } = await open('phaser/pirate-room', 'pirateRoomExample');
+    await page.setViewportSize({ width: 1000, height: 700 }); // the canvas is shown 1:1
+    /* eslint-disable @typescript-eslint/no-explicit-any */
+    const example = <T>(fn: (e: any) => T) =>
+      page.evaluate(`(${fn.toString()})(window.pirateRoomExample)`) as Promise<T>;
+    /* eslint-enable @typescript-eslint/no-explicit-any */
+    // Two portholes and three candles; the Bomb Guy comes out of the door first.
+    expect(await example((e) => e.lights.lights.length)).toBe(5);
+    await expect.poll(() => example((e) => e.me.busy), { timeout: 10_000 }).toBe(null);
+    const cabin = async () => {
+      const b = await brightness(page, '#stage canvas', [64, 64, 832, 448]);
+      return b.left + b.right;
+    };
+    // Lightning floods the cabin with light.
+    await page.waitForTimeout(1500);
+    const before = await cabin();
+    await example((e) => e.lightning());
+    await page.waitForTimeout(50);
+    expect(await cabin()).toBeGreaterThan(before * 1.3);
+
+    // A bomb's fuse is a light, its explosion a much brighter one, and both go when it's over.
+    await page.waitForTimeout(1500);
+    await example((e) => e.dropBomb());
+    expect(await example((e) => e.lights.lights.length)).toBe(6);
+    await expect.poll(() => example((e) => !!e.bomb?.flash), { timeout: 5000 }).toBe(true);
+    await expect.poll(() => example((e) => e.bomb), { timeout: 5000 }).toBe(null);
+    expect(await example((e) => e.lights.lights.length)).toBe(5);
     expect(errors).toEqual([]);
     await page.close();
   }, 60_000);

@@ -25,12 +25,12 @@ one's code in an editor, and the example running beside it. Edit the code and it
 | [pixi/sprites](../runtimes/pixi/examples/sprites.js)                | `@spritebuddy/pixi`   | Sprites in PixiJS 8, a live-layer hat, clicking to play a jump                                                                            |
 | [pixi/sounds](../runtimes/pixi/examples/sounds.js)                  | `@spritebuddy/pixi`   | Frame events: the jump's "jump" and "land" events each play a sound (Web Audio)                                                           |
 | [pixi/lighting](../runtimes/pixi/examples/lighting.js)              | `@spritebuddy/pixi`   | A candle's point light lighting a slime you move with the cursor keys                                                                     |
-| [pixi/mole-mine](../runtimes/pixi/examples/mole-mine.js)            | `@spritebuddy/pixi`   | A mole miner walking eight ways round a mine: collision from a painted map, lit by the nearest lantern                                    |
 | [pixi/pirate-room](../runtimes/pixi/examples/pirate-room.js)        | `@spritebuddy/pixi`   | A pitch-dark pirate cabin lit by flickering candles, moonlit portholes, lightning and bombs: every sprite lit from all the lights at once |
 | [pixi/stress](../runtimes/pixi/examples/stress.js)                  | `@spritebuddy/pixi`   | A lighting stress test: sliders for lights and lit slimes, and a frames-per-second readout                                                |
 | [phaser/sprites](../runtimes/phaser/examples/sprites.js)            | `@spritebuddy/phaser` | Sprites in Phaser 4 made with `this.add.spritebuddy`, clicking to play a jump                                                             |
 | [phaser/sounds](../runtimes/phaser/examples/sounds.js)              | `@spritebuddy/phaser` | The same frame events playing sounds with Phaser's `this.sound`                                                                           |
 | [phaser/lighting](../runtimes/phaser/examples/lighting.js)          | `@spritebuddy/phaser` | The candle lighting with Phaser's own lights                                                                                              |
+| [phaser/pirate-room](../runtimes/phaser/examples/pirate-room.js)    | `@spritebuddy/phaser` | The pirate cabin with Phaser's own lights, which light the walls too and shine on a sprite from several lights at once                    |
 | [phaser/stress](../runtimes/phaser/examples/stress.js)              | `@spritebuddy/phaser` | The same stress test with Phaser's lights (up to 64 at once)                                                                              |
 | [godot/examples](../runtimes/godot/examples) (linked, not run here) | the Godot addon       | Sprites placed in a scene and made in code, signals; a candle's `PointLight2D` lighting a slime; sounds on frame events                   |
 | [cocos](../runtimes/cocos/examples) (linked, not run here)          | `@spritebuddy/cocos`  | Three slimes, a candle-lit slime, and sounds played by frame events, in Cocos Creator 3.8                                                 |
@@ -100,17 +100,12 @@ and `land.wav`, with copies in `runtimes/godot/examples/sounds/`) are made in co
 [`scripts/example-sounds.mjs`](../scripts/example-sounds.mjs), so they are free to use;
 `npm run examples:sounds` remakes them.
 
-`assets/mole-mine/` is the mole mine's: the mine background (`mine.png`), its collision map
-(`mine_map.png`, the same size: red is solid rock, each green blob a lantern), an overlay of what
-the mole walks behind (`mine_overlay.png`, the lantern posts), and a mole miner
-exported from SpriteBuddy Pro with a walk for each of eight directions (`mole.png`, its normal
-map `mole_n.png`, `mole.anims.json` and the TexturePacker-style `mole.json`).
-
 `assets/pirate-room/` is the pirate cabin's: Pixel Frog's
 [Pirate Bomb](https://pixelfrog-assets.itch.io/pirate-bomb) art (CC0, free to use for anything),
-its characters and objects exported from SpriteBuddy Pro in one sheet with a normal map
-(`pirate_pack.png`, `pirate_pack_n.png`, `pirate_pack.anims.json` and the TexturePacker-style
-`pirate_pack.json`), and the pack's own 64 px tile set (`tiles.png`) for the walls.
+the characters and objects the cabin uses, exported from SpriteBuddy Pro in one sheet with a
+normal map (`pirate.png`, `pirate_n.png`, `pirate.anims.json`; trimmed from a full export of the
+pack to the animations the cabin plays), and the pack's own 64 px tile set (`tiles.png`) for the
+walls. The engine examples have copies of these files.
 
 `playground.test.ts` keeps everything here working: it checks the assets against the schema and
 drives every example and the playground (picking, editing, resetting) in Chromium, including

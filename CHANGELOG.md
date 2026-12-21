@@ -8,12 +8,11 @@ All runtimes share one version while they are below 1.0.
   art) lit only by flickering candles and moonlight through the portholes, with lightning flashes
   and bombs that light the room. Every character and prop is lit through its normal map from all
   the lights at once (each sprite's light is set every frame to stand for them), and the walls by
-  a light map.
-- `pixi/mole-mine`: the light fades between lanterns instead of sliding across, which flashed
-  on the mole's helmet as it passed over.
-- New PixiJS example, `pixi/mole-mine`: a mole miner walks a mine with the cursor keys, with a walk
-  for each of eight directions, rock walls read from a painted collision map, an overlay it walks
-  behind (sorted by y), and a point light that glides to the nearest lantern.
+  a light map. It replaces the mole mine example.
+- The pirate cabin in Phaser 4 too (`phaser/pirate-room`), lit by Phaser's own lights: up to 16 at
+  once on every sprite, the walls included. The browser examples share a trimmed copy of the
+  pirate export with only the animations the cabin plays (`pirate.png`, about 300 KB with its
+  normal map, down from 2.4 MB).
 - npm metadata: `@spritebuddy/core` 0.3.1, `@spritebuddy/pixi` 0.5.1 and `@spritebuddy/phaser` 0.3.1
   point their Repository, Homepage and Issues links at `github.com/colour-clash` after the GitHub
   account rename. No code changes. `@spritebuddy/cocos` 0.5.0 already had the new links.

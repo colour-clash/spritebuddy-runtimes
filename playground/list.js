@@ -49,12 +49,6 @@ export const groups = [
           "A candle's point light lights the slime through its normal map. Click the preview, then move with the cursor keys; Space jumps.",
       },
       {
-        id: 'pixi/mole-mine',
-        title: 'Mole in a mine',
-        about:
-          'A mole miner with a walk for each of eight directions, rock walls from a collision map, lantern posts to walk behind, and lanterns that light it through its normal map. Click the preview, then walk with the cursor keys.',
-      },
-      {
         id: 'pixi/pirate-room',
         title: 'Pirate cabin by candlelight',
         about:
@@ -88,6 +82,12 @@ export const groups = [
         title: 'Candle lighting',
         about:
           "A candle's point light, using Phaser's own lights. Click the preview, then move with the cursor keys; Space jumps.",
+      },
+      {
+        id: 'phaser/pirate-room',
+        title: 'Pirate cabin by candlelight',
+        about:
+          "A dark ship's cabin lit only by flickering candles and moonlight through the portholes, with lightning now and then. Phaser's own lights light the walls, and every character and prop through its normal map. Click the preview, then run with the cursor keys; Space jumps and B drops a bomb.",
       },
       {
         id: 'phaser/stress',
