@@ -11,7 +11,7 @@ SpriteBuddy Pro:
   new art; the top of the leap lasts longer than the rest (**per-frame timing**).
 - `candle`: a flickering flame.
 
-The sheet has a **normal map** (`slime_n.png`), so the PixiJS, Phaser, Godot and Unity examples can
+The sheet has a **normal map** (`slime_n.png`), so the PixiJS, Phaser, Godot, Cocos, Defold and Unity examples can
 light it in real time.
 
 The examples are a **playground**, like PixiJS's: a list of examples down the side, the chosen
